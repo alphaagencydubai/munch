@@ -1,4 +1,4 @@
-const cacheName = "munch-v2";
+const cacheName = "munch-v3";
 const files = [
   "./",
   "index.html",

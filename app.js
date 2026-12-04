@@ -604,7 +604,9 @@ function render() {
     [home, menu, basket, profile, club][p]() +
     "<footer>" +
     demo() +
-    "<br>ALPHA AGENCY</footer>";
+    '<br><a class="signature" dir="ltr" lang="en" href="https://alphaa.agency/" target="_blank" rel="noopener">' +
+    $("#splash .signature").innerHTML +
+    "</a></footer>";
   if (p === 1) {
     $("input").value = query;
     results();

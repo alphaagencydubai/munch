@@ -458,34 +458,100 @@ body:has(dialog[open]) {
   z-index: 10;
   display: grid;
   place-items: center;
-  animation: leave 0.5s 1.15s both;
+  animation: unveil 2s linear both;
 }
-#splash div {
-  width: min(60vw, 300px);
-  aspect-ratio: 338/64;
+.launchMark {
+  position: relative;
+  width: min(62vw, 310px);
+  animation: settle 1.5s cubic-bezier(0.16, 0.8, 0.24, 1) both;
+}
+.launchWord {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 2px 2px #0006);
+}
+.launchWord path {
+  stroke-dasharray: 1;
+  animation: trace 0.68s cubic-bezier(0.25, 0.54, 0.23, 1) var(--delay) both;
+}
+.launchMark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   -webkit-mask: url(a/logo.svg) center/contain no-repeat;
   mask: url(a/logo.svg) center/contain no-repeat;
-  background: linear-gradient(110deg, #111 40%, #fff 50%, #111 60%);
-  background-size: 300%;
-  animation: shine 1.25s both;
+  background: linear-gradient(
+      108deg,
+      transparent 42%,
+      white 50%,
+      transparent 58%
+    )
+    100% center/260% 100%;
+  animation: glint 0.82s 0.78s ease-in-out both;
 }
-@keyframes shine {
+.signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font:
+    400 11px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    Arial,
+    sans-serif;
+  letter-spacing: 0.01em;
+  color: #60636a;
+  text-shadow: none;
+}
+.signature svg {
+  width: 21px;
+  height: 16px;
+  color: #1b1d21;
+}
+.signature b {
+  font-weight: 600;
+}
+#splash .signature {
+  position: absolute;
+  bottom: calc(34px + env(safe-area-inset-bottom));
+  color: #b9bdc5;
+  animation: creditIn 0.45s 0.24s ease-out both;
+}
+#splash .signature svg {
+  color: #eee;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(0.91) translateY(8px);
+  }
+}
+@keyframes creditIn {
   from {
     opacity: 0;
-    transform: scale(0.8);
-    background-position: 100%;
-  }
-  30% {
-    opacity: 1;
-  }
-  to {
-    background-position: 0;
+    transform: translateY(4px);
   }
 }
-@keyframes leave {
+@keyframes glint {
   to {
+    background-position: 0 center;
+  }
+}
+@keyframes unveil {
+  0%,
+  80% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  100% {
     opacity: 0;
-    transform: scale(1.11);
     visibility: hidden;
   }
 }
@@ -1042,17 +1108,6 @@ dialog p,
 }
 #splash:after {
   opacity: 0.045;
-}
-#splash div {
-  background-image: linear-gradient(
-    105deg,
-    #a4aab0 10%,
-    #f7f8f9 31%,
-    #9098a0 42%,
-    white 50%,
-    #b4bbc1 61%,
-    #f3f4f6 90%
-  );
 }
 .emboss {
   max-width: 240px;
