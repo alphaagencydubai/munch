@@ -19,7 +19,7 @@ const routes = ["home", "menu", "basket", "profile", "crm"],
 const labels = () =>
   T(
     ["خانه", "منو", "سبد", "پروفایل", "باشگاه"],
-    ["Home", "Menu", "Basket", "Profile", "CRM"],
+    ["Home", "Menu", "Basket", "Profile", "Club"],
   );
 const branch = (b = s.b) =>
   b ? T("لاله‌پارک", "Laleh Park") : T("ولیعصر", "Valiasr");
@@ -139,45 +139,109 @@ function save() {
   }
   render();
 }
+
+const motion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let current = page(),
+  positions = [0, 0, 0, 0, 0],
+  anchor = 0,
+  menuOffset = 0;
+history.scrollRestoration = "manual";
 function go(i) {
   if (d.open) d.close();
-  if (page() === i) change();
-  else {
-    history.pushState(null, "", "#" + routes[i]);
-    change();
+  if (current === i) {
+    scrollTo({ top: 0, behavior: motion() ? "smooth" : "instant" });
+    $("nav").classList.remove("small");
+    return;
   }
+  history.pushState(null, "", "#" + routes[i]);
+  change();
 }
 function change() {
   if (d.open) d.close();
-  anchor = 0;
-  filter = 0;
-  query = "";
+  const destination = page(),
+    delta = (destination - current) * (s.en ? 1 : -1);
+  positions[current] = Math.max(0, scrollY);
+  if (current === 1) menuOffset = $(".chips").scrollLeft;
+  current = destination;
   render();
-  scrollTo(0, 0);
+  scrollTo(0, positions[current]);
+  anchor = scrollY;
   $("nav").classList.remove("small");
-  if (!matchMedia("(prefers-reduced-motion:reduce)").matches)
-    $("main").animate(
+  if (motion()) {
+    const m = $("main");
+    m.getAnimations().forEach((a) => a.cancel());
+    m.animate(
       [
-        { opacity: 0.2, transform: "translateY(9px)" },
+        {
+          opacity: 0.38,
+          transform: "translateX(" + Math.sign(delta) * 12 + "px)",
+        },
         { opacity: 1, transform: "none" },
       ],
-      250,
+      { duration: 220, easing: "cubic-bezier(.2,.75,.25,1)" },
     );
+  }
 }
 onhashchange = change;
+let closing, pull, draftName;
 function sheet(x) {
+  closing?.cancel();
+  d.style.transform = "";
   d.innerHTML =
-    btn("dismiss()", I("x"), "circle close", T("بستن", "Close")) + x;
-  d.showModal();
+    '<div class="grab"></div>' +
+    btn("dismiss()", I("x"), "circle close", T("بستن", "Close")) +
+    x;
+  if (!d.open) d.showModal();
   d.scrollTop = 0;
 }
 function dismiss() {
-  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return d.close();
-  d.animate(
-    [{ opacity: 1 }, { transform: "translateY(60px)", opacity: 0 }],
-    160,
-  ).finished.then(() => d.close());
+  if (!motion()) return d.close();
+  closing?.cancel();
+  const distance = d.getBoundingClientRect().height;
+  closing = d.animate(
+    [
+      { opacity: 1, transform: getComputedStyle(d).transform },
+      {
+        transform:
+          "translateY(" + Math.min(distance, (pull?.offset || 0) + 56) + "px)",
+        opacity: 0,
+      },
+    ],
+    { duration: 155, easing: "ease-in" },
+  );
+  closing.onfinish = () => d.close();
 }
+d.oncancel = (e) => {
+  e.preventDefault();
+  dismiss();
+};
+
+d.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || !e.target.closest(".grab")) return;
+  pull = { id: e.pointerId, y: e.clientY, offset: 0 };
+  d.setPointerCapture(e.pointerId);
+});
+d.addEventListener("pointermove", (e) => {
+  if (pull?.id !== e.pointerId) return;
+  pull.offset = Math.max(0, e.clientY - pull.y);
+  if (motion()) d.style.transform = "translateY(" + pull.offset + "px)";
+});
+function drop(e) {
+  if (pull?.id !== e.pointerId) return;
+  if (e.type === "pointerup" && pull.offset > 58) dismiss();
+  else {
+    const from = d.style.transform;
+    d.style.transform = "";
+    if (motion())
+      d.animate([{ transform: from }, { transform: "none" }], {
+        duration: 190,
+        easing: "ease-out",
+      });
+  }
+  pull = null;
+}
+d.addEventListener("pointercancel", drop);
+d.addEventListener("pointerup", drop);
 d.onclick = (e) => {
   if (
     e.target === d &&
@@ -208,7 +272,7 @@ function branches() {
   );
 }
 
-function heart(i, modal = false) {
+function heart(i, modal = false, qty = 1) {
   const active = !!s.fav[i],
     label =
       (active
@@ -222,7 +286,7 @@ function heart(i, modal = false) {
       "]=!s.fav[" +
       i +
       "];save();" +
-      (modal ? "detail(" + i + ")" : ""),
+      (modal ? "detail(" + i + "," + qty + ")" : ""),
     I("heart"),
     "circle heart " + (active ? "loved" : ""),
     label,
@@ -246,12 +310,7 @@ function grid(list) {
           "</b> " +
           T("تومان", "toman") +
           "</div>" +
-          btn(
-            "add(" + i + ")",
-            I("plus") + (s.cart[i] ? "<em>" + N(s.cart[i]) + "</em>" : ""),
-            "circle add",
-            T("افزودن ", "Add ") + nameOf(i),
-          ) +
+          controls(i) +
           "</section></article>",
       )
       .join("") +
@@ -259,28 +318,77 @@ function grid(list) {
   );
 }
 
-function detail(i) {
+function controls(i) {
+  const amount = s.cart[i] || 0;
+  const more = btn(
+    "add(" + i + ")",
+    I("plus"),
+    amount ? "" : "add",
+    T("افزودن ", "Add ") + nameOf(i),
+  );
+  return amount
+    ? '<div class="step">' +
+        btn(
+          "add(" + i + ",-1)",
+          I("minus"),
+          "",
+          T("کم کردن ", "Remove one ") + nameOf(i),
+        ) +
+        "<b>" +
+        N(amount) +
+        "</b>" +
+        more +
+        "</div>"
+    : more;
+}
+function detail(i, qty = 1) {
   sheet(
     '<div class="photo">' +
       img(i) +
       "</div>" +
-      section(nameOf(i), heart(i, true)) +
+      section(nameOf(i), heart(i, true, qty)) +
       note(T(...data[i].slice(4))) +
+      '<div class="quantity"><strong>' +
+      T("تعداد", "Quantity") +
+      '</strong><div class="step">' +
+      btn(
+        "detail(" + i + "," + Math.max(1, qty - 1) + ")",
+        I("minus"),
+        "",
+        T("کمتر", "Fewer"),
+      ) +
+      N(qty) +
+      btn(
+        "detail(" + i + "," + Math.min(99, qty + 1) + ")",
+        I("plus"),
+        "",
+        T("بیشتر", "More"),
+      ) +
+      "</div></div>" +
       wide(
-        "add(" + i + ");dismiss()",
-        T("افزودن به سبد", "Add to basket") + " · " + price(data[i][2]),
+        "add(" + i + "," + qty + ");dismiss()",
+        T("افزودن به سبد", "Add to basket") + " · " + price(data[i][2] * qty),
       ) +
       note(demo()),
   );
 }
+
 function add(i, delta = 1) {
-  s.cart[i] = (s.cart[i] || 0) + delta;
+  s.cart[i] = Math.max(0, (s.cart[i] || 0) + delta);
   if (!s.cart[i]) {
     delete s.cart[i];
     if (i == 6) s.reward = false;
   }
   save();
-  if (delta > 0 && page() != 2) toast(T("به سبد اضافه شد", "Added to basket"));
+  if (page() !== 2 && motion())
+    $("nav button:nth-child(3) .symbol").animate(
+      [
+        { transform: "scale(1)" },
+        { transform: "scale(1.19)" },
+        { transform: "scale(1)" },
+      ],
+      { duration: 310, easing: "ease-out" },
+    );
 }
 function home() {
   return (
@@ -341,8 +449,8 @@ function menu() {
     T("جستجو در منو", "Search the menu") +
     '" oninput="query=this.value;results()"></label><div class="chips">' +
     T(
-      ["همه", "پیتزا", "برگر", "کافه", "دسر", "کنار غذا"],
-      ["All", "Pizza", "Burgers", "Café", "Dessert", "Sides"],
+      ["همه", "پیتزا", "برگر", "کافه", "دسر", "کنار غذا", "محبوب‌ها"],
+      ["All", "Pizza", "Burgers", "Café", "Dessert", "Sides", "Saved"],
     )
       .map((x, i) => btn("filter=" + i + ";results()", x))
       .join("") +
@@ -352,12 +460,12 @@ function menu() {
 function results() {
   document
     .querySelectorAll(".chips button")
-    .forEach((b, i) => b.classList.toggle("dark", filter === i));
+    .forEach((b, i) => b.setAttribute("aria-pressed", String(filter === i)));
   let list = data
     .map((_, i) => i)
     .filter(
       (i) =>
-        (!filter || data[i][3] === filter) &&
+        (!filter || (filter === 6 ? s.fav[i] : data[i][3] === filter)) &&
         data[i]
           .slice(0, 2)
           .join(" ")
@@ -366,7 +474,17 @@ function results() {
     );
   $("#results").innerHTML = list.length
     ? grid(list)
-    : note(T("موردی پیدا نشد", "No matches"));
+    : '<div class="empty">' +
+      note(
+        filter === 6 && !query
+          ? T(
+              "برای ذخیره، قلب روی عکس رو بزن.",
+              "Tap the heart on a dish to save it.",
+            )
+          : T("موردی پیدا نشد", "No matches"),
+      ) +
+      btn("query='';filter=0;render()", T("نمایش همه", "Show all"), "reset") +
+      "</div>";
 }
 const browse = () => wide("go(1)", T("دیدن منو", "Browse menu") + next());
 const pickup = () => T("تحویل حضوری", "Pickup") + " · " + address(s.b);
@@ -442,6 +560,8 @@ function summary(cart) {
 }
 function place() {
   if (!count()) return;
+  positions[3] = 0;
+  positions[2] = 0;
   s.orders.unshift({
     reward: s.reward,
     cart: s.cart,
@@ -476,11 +596,22 @@ function profile() {
         "Your data stays in this browser.",
       ),
     ) +
-    '<label><input id="nickname" maxlength="32" placeholder="' +
+    '<label><input id="nickname" oninput="draftName=this.value" maxlength="32" placeholder="' +
     T("نام نمایشی", "Display name") +
     '">' +
     btn("saveName()", T("ذخیره", "Save"), "dark") +
     "</label>" +
+    btn(
+      "s.fixedDock=!s.fixedDock;save()",
+      I("house") +
+        T("نمایش همیشگی نام تب‌ها", "Always show tab labels") +
+        '<span class="toggle ' +
+        (s.fixedDock ? "on" : "") +
+        '" role="switch" aria-checked="' +
+        !!s.fixedDock +
+        '"></span>',
+      "row",
+    ) +
     btn(
       "install()",
       I("download") + T("افزودن به صفحه اصلی", "Add to Home Screen"),
@@ -521,6 +652,7 @@ function profile() {
 }
 function saveName() {
   s.name = $("#nickname").value.trim();
+  draftName = undefined;
   save();
   toast(T("ذخیره شد", "Saved"));
 }
@@ -593,7 +725,7 @@ function install() {
 }
 function render() {
   let p = page(),
-    offset = $(".chips")?.scrollLeft || 0;
+    offset = $(".chips")?.scrollLeft ?? menuOffset;
   root.lang = T("fa", "en");
   root.dir = T("rtl", "ltr");
   $("header").innerHTML =
@@ -612,7 +744,7 @@ function render() {
     results();
     $(".chips").scrollLeft = offset;
   }
-  if (p === 3) $("#nickname").value = s.name;
+  if (p === 3) $("#nickname").value = draftName ?? s.name;
   if (p === 4)
     $("#member").textContent = s.name || T("عضو مهمان", "Guest member");
 
@@ -622,10 +754,15 @@ function render() {
       .map((g, i) =>
         btn(
           "go(" + i + ")",
-          I(g) + "<span></span>" + (i === 2 ? "<sup hidden></sup>" : ""),
+          '<i class="symbol">' +
+            I(g) +
+            (i === 2 ? "<sup hidden></sup>" : "") +
+            "</i><span></span>",
         ),
       )
       .join("");
+  dock.classList.toggle("pinned", !!s.fixedDock);
+  if (s.fixedDock) dock.classList.remove("small");
   dock.setAttribute("aria-label", T("صفحه‌ها", "Pages"));
   dock.style.setProperty("--slot", s.en ? p : 4 - p);
   labels().forEach((label, i) => {
@@ -643,13 +780,13 @@ function render() {
   badge.hidden = !count();
   badge.textContent = N(Math.min(count(), 99)) + (count() > 99 ? "+" : "");
 }
-let anchor = 0;
+
 window.addEventListener(
   "scroll",
   () => {
     const y = Math.max(0, Math.min(scrollY, root.scrollHeight - innerHeight)),
       dock = $("nav");
-    if (d.open) return;
+    if (d.open || s.fixedDock || slide?.drag) return;
     const small = dock.classList.contains("small");
     if (y <= 44 || (small && anchor - y > 16)) {
       dock.classList.remove("small");
@@ -662,5 +799,68 @@ window.addEventListener(
   { passive: true },
 );
 
+// Sliding across the dock previews a tab. Release outside it to cancel.
+const bar = $("nav");
+let slide = null;
+function preview(e) {
+  if (!slide || e.pointerId !== slide.id) return;
+  const r = bar.getBoundingClientRect();
+  const slot = Math.max(
+    0,
+    Math.min(4, Math.floor(((e.clientX - r.left - 6) / (r.width - 12)) * 5)),
+  );
+  const outside =
+    e.clientY < r.top - 16 ||
+    e.clientY > r.bottom + 16 ||
+    e.clientX < r.left ||
+    e.clientX > r.right;
+  slide.index = outside ? -1 : s.en ? slot : 4 - slot;
+  const active = outside ? current : slide.index;
+  bar.style.setProperty("--slot", s.en ? active : 4 - active);
+  Array.from(bar.children).forEach((b, i) =>
+    b.classList.toggle("active", i === active),
+  );
+}
+bar.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || e.button !== 0 || !e.target.closest("button")) return;
+  slide = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
+});
+bar.addEventListener("pointermove", (e) => {
+  if (!slide || slide.id !== e.pointerId) return;
+  if (!slide.drag && Math.hypot(e.clientX - slide.x, e.clientY - slide.y) > 8) {
+    slide.drag = true;
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add("drag");
+  }
+  if (slide.drag) preview(e);
+});
+function release(e) {
+  if (
+    !slide ||
+    slide.id !== e.pointerId ||
+    (e.type === "lostpointercapture" && e.target !== bar)
+  )
+    return;
+  if (slide.drag && e.type === "pointerup") preview(e);
+  const drag = slide.drag,
+    idx = slide.index;
+  slide = null;
+  bar.classList.remove("drag");
+  if (!drag) return;
+  if (e.type === "pointerup" && idx >= 0 && idx !== current) go(idx);
+  else {
+    bar.style.setProperty("--slot", s.en ? current : 4 - current);
+    Array.from(bar.children).forEach((b, i) =>
+      b.classList.toggle("active", i === current),
+    );
+  }
+}
+for (const type of ["pointercancel", "pointerup", "lostpointercapture"])
+  bar.addEventListener(type, release);
+window.addEventListener("pointerup", release);
 render();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+
+$("#splash").addEventListener("animationend", (e) => {
+  if (e.animationName === "unveil") $("#splash").classList.add("finished");
+});

@@ -1,4 +1,4 @@
-const cacheName = "munch-v3";
+const cacheName = "munch-v4";
 const files = [
   "./",
   "index.html",
@@ -9,7 +9,7 @@ const files = [
   "a/logo.svg",
   "a/v.woff2",
   "a/hero.webp",
-  "a/grain.png",
+  "a/lathe.webp",
   "a/180.png",
   "a/192.png",
   "a/512.png",

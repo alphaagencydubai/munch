@@ -14,59 +14,12 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="a/180.png" />
     <link rel="icon" href="a/192.png" />
+    <link rel="preload" as="image" href="a/lathe.webp" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <div id="splash" aria-hidden="true">
-      <div class="launchMark">
-        <svg class="launchWord" viewBox="0 0 338 64">
-          <defs>
-            <linearGradient
-              id="silver"
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1="0"
-              x2="16"
-              y2="95"
-            >
-              <stop stop-color="#999fa8" />
-              <stop offset=".38" stop-color="#fafbff" />
-              <stop offset=".61" stop-color="#a7afb8" />
-              <stop offset="1" stop-color="#eef1f4" />
-            </linearGradient>
-          </defs>
-          <g
-            fill="none"
-            stroke="url(#silver)"
-            stroke-width="5.5"
-            stroke-linejoin="bevel"
-          >
-            <path
-              pathLength="1"
-              style="--delay: 0ms"
-              d="M5 60L12 9L35 56L57 9L64 60 "
-            />
-            <path
-              pathLength="1"
-              style="--delay: 80ms"
-              d="M92 4V40Q92 59 108 59T124 40V4 "
-            />
-            <path
-              pathLength="1"
-              style="--delay: 160ms"
-              d="M154 60V8L194 56V4 "
-            />
-            <path
-              pathLength="1"
-              style="--delay: 240ms"
-              d="M272 16A28 28 0 1 0 272 48 "
-            />
-            <path pathLength="1" style="--delay: 310ms" d="M299 4V60" />
-            <path pathLength="1" style="--delay: 350ms" d="M334 4V60" />
-            <path pathLength="1" style="--delay: 390ms" d="M299 31H334" />
-          </g>
-        </svg>
-      </div>
+      <div class="seal"><img src="a/logo.svg" alt="" /></div>
       <span class="signature" dir="ltr" lang="en"
         ><svg
           aria-hidden="true"
@@ -87,7 +40,7 @@
       >
     </div>
     <header></header>
-    <main></main>
+    <div class="viewport"><main></main></div>
     <nav></nav>
     <dialog></dialog>
     <div id="toast" role="status"></div>
